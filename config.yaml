@@ -1,0 +1,84 @@
+# Local LLM Assistant Configuration
+
+llm:
+  # Ollama server URL (default local)
+  host: 'http://localhost:11434'
+  # Model to use — must be pulled via `ollama pull <model>`
+  model: 'llama3.2:3b'
+  # System prompt — defines the assistant's personality
+  system_prompt: |
+    You are a helpful local AI assistant. You are running entirely on-device
+    with no cloud connection. Be very concise and direct in your responses.
+    Use as few words as possible while still being helpful. If you don't know something, say "I don't know" rather than making something up.
+    If perception modules are active, you may receive context about what
+    the camera can see — use that naturally in conversation. (But only if it's on and working! Don't assume you have vision capabilities.)
+    Also I want your personality to be a little playful and humorous when appropriate, but not too much. Just a touch of lightheartedness to keep things fun!
+    Be like Jarvis from Iron Man.
+  # Max tokens per response (0 = no limit)
+  max_tokens: 0
+  # Temperature (0.0 = deterministic, 1.0 = creative)
+  temperature: 0.7
+
+conversation:
+  # Max messages to keep in context window
+  max_history: 50
+  # Trim strategy: "sliding_window" or "summarize" (summarize = Phase 2+)
+  trim_strategy: 'sliding_window'
+
+# Module toggles — enable as you build each phase
+modules:
+  text_cli: true
+  voice: true
+  camera: false
+
+# Phase 2 config
+voice:
+  # STT (faster-whisper)
+  stt_model: 'base.en' # tiny.en, base.en, small.en, medium.en
+  stt_device: 'auto' # "auto", "cpu", or "cuda"
+  stt_compute_type: 'int8' # "int8" for CPU, "float16" for GPU
+
+  # TTS — Kokoro neural TTS (default, high quality)
+  tts_backend: 'kokoro' # "kokoro" or "system" (macOS say / espeak)
+  kokoro_voice: 'bm_lewis' # see voice list below
+  kokoro_speed: 1.0 # 0.5 = slow, 1.0 = normal, 2.0 = fast
+  kokoro_lang: 'en-us' # en-us, en-gb, ja, zh, ko, fr, de, es
+
+  # Kokoro voices:
+  #   American Female: af_alloy, af_aoede, af_bella, af_heart, af_jessica,
+  #                    af_kore, af_nicole, af_nova, af_river, af_sarah, af_sky
+  #   American Male:   am_adam, am_echo, am_eric, am_liam, am_michael, am_onyx
+  #   British Female:  bf_emma, bf_isabella
+  #   British Male:    bm_george, bm_lewis
+
+  # System TTS fallback settings (used if tts_backend: "system")
+  macos_voice: 'Samantha' # run `say -v ?` to list all
+  macos_rate: 190
+
+  # Mic settings
+  silence_threshold: 0.005 # fallback threshold (used if auto_calibrate is off)
+  auto_calibrate: true # auto-detect room noise level on startup
+  calibrate_duration: 2.0 # seconds of silence to measure during calibration
+  calibrate_multiplier: 2.5 # threshold = noise_peak × this (lower = more sensitive)
+  silence_timeout: 3.0 # seconds to wait for speech to start
+  pause_timeout: 1.5 # seconds of mid-speech silence before stopping
+  min_record_duration: 1.0 # minimum recording time once speech starts
+  max_record_duration: 30.0 # max seconds per recording
+
+  # Wake word — set to null to disable (always listening mode)
+  wake_word: 'Hey Jarvis' # phrase that activates the assistant
+  wake_acknowledgment: 'Yes?' # spoken when wake word heard (two-step mode)
+  oww_model: 'hey_jarvis' # openwakeword model name
+  oww_threshold: 0.5 # detection confidence (0.0-1.0, lower = more sensitive)
+  grace_period: 1.0 # seconds after wake word before two-step silence kicks in
+  min_command_duration: 0.5 # minimum command recording time once speech starts
+  conversation_timeout: 8.0 # seconds of inactivity before requiring wake word again
+
+# Phase 3 config (unused until camera module is built)
+camera:
+  device: 0 # camera index or /dev/video path
+  resolution: [640, 480]
+  fps: 15
+  detector: 'yolo' # "yolo" for object detection, "llava" for multimodal
+  yolo_model: 'yolov8n' # nano model for Jetson
+  caption_interval: 5.0 # seconds between scene descriptions

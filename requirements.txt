@@ -1,0 +1,16 @@
+# Phase 1 — Core
+ollama>=0.4.0
+pyyaml>=6.0
+
+# Phase 2 — Voice
+faster-whisper>=1.0.0
+sounddevice>=0.4.6
+numpy>=1.24.0
+kokoro-onnx>=0.4.0
+num2words>=0.5.13
+openwakeword>=0.6.0
+
+# Phase 3 — Vision (uncomment when ready)
+# ultralytics>=8.0.0    # YOLOv8
+# opencv-python>=4.8.0
+# Pillow>=10.0.0
