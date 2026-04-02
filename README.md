@@ -5,7 +5,7 @@ A modular, extensible local LLM assistant designed to run on macOS (development)
 ## Phases
 
 - **Phase 1** — Text-based chat (CLI) ✅
-- **Phase 2** — Voice input (STT) + voice output (TTS) 🔜
+- **Phase 2** — Voice input (STT) + voice output (TTS) ✅
 - **Phase 3** — Camera perception + vision 🔜
 
 ## Setup
