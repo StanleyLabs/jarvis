@@ -6,7 +6,9 @@ import yaml
 from pathlib import Path
 
 from core.brain import Brain
+from core.capabilities import CapabilityContext
 from core.conversation import Conversation
+from core.runtime_state import RuntimeState
 
 
 def load_config(path: str = "config.yaml") -> dict:
@@ -26,12 +28,29 @@ def main():
 
 	print("[main] Starting up...")
 	brain = Brain(config["llm"])
-	conversation = Conversation(config["conversation"])
+	runtime_state = RuntimeState(
+		config=config.get("runtime", {}),
+		memory_config=config.get("memory", {}),
+	)
+	conversation = Conversation(
+		config=config["conversation"],
+		brain=brain,
+		memory_config=config.get("memory", {}),
+		runtime_state=runtime_state,
+	)
+	capabilities = CapabilityContext(modules=modules)
+	conversation.register_context_provider(capabilities.build_system_context)
 
 	if modules.get("camera", False):
 		from perception.camera import CameraPerception
 		camera = CameraPerception(config["camera"])
-		conversation.register_context_provider(camera.get_scene_description)
+		def camera_context() -> str | None:
+			description = camera.get_scene_description()
+			if not description:
+				return None
+			return f"Camera observation: {description}"
+
+		conversation.register_context_provider(camera_context)
 		camera.start()
 		print("[main] Camera perception: ON")
 

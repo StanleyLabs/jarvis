@@ -5,7 +5,9 @@ from __future__ import annotations
 import sys
 
 from core.brain import Brain
+from core.capabilities import CapabilityContext
 from core.conversation import Conversation
+from core.runtime_state import RuntimeState
 
 
 class TextCLI:
@@ -104,6 +106,18 @@ if __name__ == "__main__":
 		config = yaml.safe_load(f)
 
 	brain = Brain(config["llm"])
-	convo = Conversation(config["conversation"])
+	modules = config.get("modules", {})
+	runtime_state = RuntimeState(
+		config=config.get("runtime", {}),
+		memory_config=config.get("memory", {}),
+	)
+	convo = Conversation(
+		config=config["conversation"],
+		brain=brain,
+		memory_config=config.get("memory", {}),
+		runtime_state=runtime_state,
+	)
+	capabilities = CapabilityContext(modules=modules)
+	convo.register_context_provider(capabilities.build_system_context)
 	cli = TextCLI(brain, convo)
 	cli.run()

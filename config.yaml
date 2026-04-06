@@ -10,8 +10,8 @@ llm:
     You are a helpful local AI assistant. You are running entirely on-device
     with no cloud connection. Be very concise and direct in your responses.
     Use as few words as possible while still being helpful. If you don't know something, say "I don't know" rather than making something up.
-    If perception modules are active, you may receive context about what
-    the camera can see — use that naturally in conversation. (But only if it's on and working! Don't assume you have vision capabilities.)
+    Never claim you can see or perceive visual details unless live camera context is explicitly provided in the current turn.
+    If camera context is missing or camera is off, clearly say vision is unavailable instead of guessing.
     Also I want your personality to be a little playful and humorous when appropriate, but not too much. Just a touch of lightheartedness to keep things fun!
     Be like Jarvis from Iron Man.
   # Max tokens per response (0 = no limit)
@@ -22,6 +22,26 @@ llm:
 conversation:
   # Max messages to keep in context window
   max_history: 50
+
+memory:
+  # Persistent markdown memory files used every turn
+  enabled: true
+  auto_update: true
+  base_dir: 'memory'
+  soul_file: 'SOUL.md'
+  user_file: 'USER.md'
+  memory_file: 'MEMORY.md'
+  # Keep memory compact: save only a few durable items.
+  max_new_soul_items_per_turn: 1
+  max_new_user_facts_per_turn: 1
+  max_new_memory_items_per_turn: 1
+
+runtime:
+  # Runtime awareness state (first activation, uptime, inactivity gaps)
+  enabled: true
+  base_dir: 'memory'
+  runtime_file: 'RUNTIME.md'
+  inactivity_notice_hours: 6
 
 # Module toggles — enable as you build each phase
 modules:

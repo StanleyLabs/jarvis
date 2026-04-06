@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ollama
 
+from core.persistent_memory import parse_memory_json
+
 
 class Brain:
 	def __init__(self, config: dict):
@@ -64,3 +66,38 @@ class Brain:
 		for chunk in stream:
 			if chunk.message.content:
 				yield chunk.message.content
+
+	def extract_memory_items(self, user_message: str, assistant_message: str) -> dict[str, list[str]]:
+		"""Extract durable memory items from the latest exchange."""
+		system = (
+			"You extract only high-value long-term memory from one conversation turn.\n"
+			"Return JSON only with keys: soul_items, user_facts, memory_items.\n"
+			"Most turns should return empty lists.\n"
+			"Route each item to exactly one bucket:\n"
+			"- soul_items: Jarvis identity/personality/operating principles/purpose.\n"
+			"- user_facts: stable user preferences, identity, long-term habits.\n"
+			"- memory_items: important project facts, decisions, plans, constraints to remember later.\n"
+			"Store only durable items likely useful in future sessions.\n"
+			"Never store small talk, pleasantries, one-off tasks, or paraphrases of the assistant reply.\n"
+			"At most 1 item in each list.\n"
+			"Each item must be explanatory and self-contained so it still makes sense weeks later.\n"
+			"Prefer 1-2 full sentences (about 18-40 words), including enough context and why it matters."
+		)
+		prompt = (
+			"[User message]\n"
+			f"{user_message}\n\n"
+			"[Assistant response]\n"
+			f"{assistant_message}\n"
+		)
+		response = self.client.chat(
+			model=self.model,
+			messages=[
+				{"role": "system", "content": system},
+				{"role": "user", "content": prompt},
+			],
+			options={
+				"temperature": 0.0,
+				"num_predict": 260,
+			},
+		)
+		return parse_memory_json(response.message.content or "")

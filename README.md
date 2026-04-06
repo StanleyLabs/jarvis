@@ -46,6 +46,26 @@ On Mac, this automatically installs `mlx-whisper` for GPU-accelerated STT. On Je
 
 Edit `config.yaml` to set your model, system prompt, and enable/disable modules.
 
+Persistent memory is configured in the `memory` section. Jarvis reads these files every turn:
+
+- `memory/SOUL.md` — identity, personality, purpose
+- `memory/USER.md` — durable user facts/preferences
+- `memory/MEMORY.md` — long-term project/context notes
+
+With `memory.auto_update: true`, Jarvis automatically appends important facts from each conversation turn.
+Routing is explicit: Jarvis-self updates go to `memory/SOUL.md`, user-related updates go to `memory/USER.md`, and important conversation/project memory goes to `memory/MEMORY.md`.
+When auto-appending, each stored note is written as a self-contained explanatory memory (not a shorthand fragment) so it remains clear in future sessions.
+
+Runtime awareness is stored in `memory/RUNTIME.md`:
+- Tracks first activation, activation count, last active/shutdown times
+- Injects uptime and inactivity-gap context into each chat turn
+- Helps Jarvis acknowledge first boot or long inactive periods naturally while staying explicit that it is AI
+
+Perception guardrails are injected every turn:
+- Jarvis is explicitly told which capabilities are on/off (camera, voice, text)
+- Jarvis must not claim visual perception unless a live `Camera observation:` context line exists
+- If camera is off or no live observation is available, Jarvis should say vision is unavailable instead of guessing
+
 ### 5. Run
 
 ```bash
