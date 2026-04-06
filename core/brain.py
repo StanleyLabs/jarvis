@@ -1,11 +1,6 @@
 from __future__ import annotations
 
-"""
-Brain module — wraps the LLM backend.
-
-Currently uses Ollama. Designed so you can swap the backend
-(llama-cpp-python, TensorRT-LLM, etc.) by changing this one file.
-"""
+"""Brain module — wraps the LLM backend (currently Ollama)."""
 
 import ollama
 
@@ -17,11 +12,7 @@ class Brain:
 		self.system_prompt = config.get("system_prompt", "You are a helpful assistant.")
 		self.temperature = config.get("temperature", 0.7)
 		self.max_tokens = config.get("max_tokens", 0)
-
-		# Initialize the Ollama client pointing at the configured host
 		self.client = ollama.Client(host=self.host)
-
-		# Verify connection and model availability
 		self._verify()
 
 	def _verify(self):
@@ -29,7 +20,6 @@ class Brain:
 		try:
 			models = self.client.list()
 			available = [m.model for m in models.models]
-			# Ollama sometimes appends ":latest" — check with and without
 			model_found = any(
 				self.model in name or name.startswith(self.model)
 				for name in available
@@ -44,57 +34,33 @@ class Brain:
 			print(f"[brain] Make sure Ollama is running: ollama serve")
 			raise
 
-	def chat(self, messages: list[dict]) -> str:
-		"""
-		Send a conversation to the LLM and get a response.
-
-		Args:
-			messages: List of {"role": "user"|"assistant", "content": "..."}
-					  The system prompt is prepended automatically.
-
-		Returns:
-			The assistant's response text.
-		"""
-		# Build the full message list with system prompt
-		full_messages = [
-			{"role": "system", "content": self.system_prompt}
-		] + messages
-
-		# Build options
+	def _prepare(self, messages: list[dict]) -> tuple[list[dict], dict]:
+		"""Prepend system prompt and build options dict."""
+		full_messages = [{"role": "system", "content": self.system_prompt}] + messages
 		options = {"temperature": self.temperature}
 		if self.max_tokens > 0:
 			options["num_predict"] = self.max_tokens
+		return full_messages, options
 
+	def chat(self, messages: list[dict]) -> str:
+		"""Send messages to the LLM and return the response text."""
+		full_messages, options = self._prepare(messages)
 		response = self.client.chat(
 			model=self.model,
 			messages=full_messages,
 			options=options,
 		)
-
 		return response.message.content
 
 	def chat_stream(self, messages: list[dict]):
-		"""
-		Stream a response token by token (generator).
-
-		Yields:
-			String chunks as they arrive.
-		"""
-		full_messages = [
-			{"role": "system", "content": self.system_prompt}
-		] + messages
-
-		options = {"temperature": self.temperature}
-		if self.max_tokens > 0:
-			options["num_predict"] = self.max_tokens
-
+		"""Stream a response token by token. Yields string chunks."""
+		full_messages, options = self._prepare(messages)
 		stream = self.client.chat(
 			model=self.model,
 			messages=full_messages,
 			options=options,
 			stream=True,
 		)
-
 		for chunk in stream:
 			if chunk.message.content:
 				yield chunk.message.content

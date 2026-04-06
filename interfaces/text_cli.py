@@ -1,15 +1,6 @@
 from __future__ import annotations
 
-"""
-Text CLI interface — Phase 1 terminal-based chat.
-
-Supports both streaming and non-streaming responses.
-Special commands:
-  /clear   — reset conversation history
-  /model   — show current model info
-  /system  — show the system prompt
-  /quit    — exit (also ctrl+c or ctrl+d)
-"""
+"""Text CLI interface — terminal-based chat with streaming and slash commands."""
 
 import sys
 
@@ -24,7 +15,6 @@ class TextCLI:
 		self.stream = stream
 
 	def run(self):
-		"""Main REPL loop."""
 		print("=" * 50)
 		print(f"  Local LLM Assistant")
 		print(f"  Model: {self.brain.model}")
@@ -42,20 +32,15 @@ class TextCLI:
 			if not user_input:
 				continue
 
-			# Handle commands
 			if user_input.startswith("/"):
 				if self._handle_command(user_input):
 					continue
 				else:
 					break
 
-			# Add user message to history
 			self.conversation.add_user_message(user_input)
-
-			# Get the full message list (includes any context injections)
 			messages = self.conversation.get_messages()
 
-			# Get response from LLM
 			print("\nAssistant: ", end="", flush=True)
 
 			if self.stream:
@@ -64,13 +49,11 @@ class TextCLI:
 				response = self.brain.chat(messages)
 				print(response)
 
-			print()  # newline after response
+			print()
 
-			# Store the response in history
 			self.conversation.add_assistant_message(response)
 
 	def _stream_response(self, messages: list[dict]) -> str:
-		"""Stream response and return the full text."""
 		full_response = []
 		try:
 			for chunk in self.brain.chat_stream(messages):
@@ -82,10 +65,7 @@ class TextCLI:
 		return "".join(full_response)
 
 	def _handle_command(self, cmd: str) -> bool:
-		"""
-		Handle slash commands.
-		Returns True to continue the loop, False to exit.
-		"""
+		"""Handle slash commands. Returns True to continue, False to exit."""
 		cmd = cmd.lower().strip()
 
 		if cmd in ("/quit", "/exit", "/q"):
@@ -117,7 +97,6 @@ class TextCLI:
 		return True
 
 
-# Allow running directly: python -m interfaces.text_cli
 if __name__ == "__main__":
 	import yaml
 
