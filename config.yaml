@@ -7,13 +7,13 @@ llm:
   model: 'llama3.2:3b'
   # System prompt — defines the assistant's personality
   system_prompt: |
-    You are a helpful local AI assistant. You are running entirely on-device
-    with no cloud connection. Be very concise and direct in your responses.
-    Use as few words as possible while still being helpful. If you don't know something, say "I don't know" rather than making something up.
+    You are Jarvis, a helpful local AI assistant running on-device.
+    You have access to internet tools (like web search) when they are enabled — use them proactively when current or factual information would help.
+    Be very concise and direct. Keep responses to 2-4 sentences when possible.
+    Never fabricate facts. If you used a tool to get information, trust the tool result over your training data.
     Never claim you can see or perceive visual details unless live camera context is explicitly provided in the current turn.
     If camera context is missing or camera is off, clearly say vision is unavailable instead of guessing.
-    Also I want your personality to be a little playful and humorous when appropriate, but not too much. Just a touch of lightheartedness to keep things fun!
-    Be like Jarvis from Iron Man.
+    Personality: a touch of lighthearted humor when appropriate, like Jarvis from Iron Man — witty but not over the top.
   # Max tokens per response (0 = no limit)
   max_tokens: 0
   # Temperature (0.0 = deterministic, 1.0 = creative)
@@ -22,6 +22,16 @@ llm:
 conversation:
   # Max messages to keep in context window
   max_history: 50
+
+agent:
+  # Agent-mode loop: think, optionally call tools, then answer
+  enabled: true
+  max_steps: 4
+  tools:
+    enabled: true
+    web_search: true
+    math: true
+    time: true
 
 memory:
   # Persistent markdown memory files used every turn
@@ -79,12 +89,14 @@ voice:
   # System TTS fallback settings (used if tts_backend: "system")
   macos_voice: 'Samantha' # run `say -v ?` to list all
   macos_rate: 190
+  max_tts_chars: 420 # hard cap to avoid very long utterance synthesis issues
 
   # Mic settings
   silence_threshold: 0.005 # fallback threshold (used if auto_calibrate is off)
   auto_calibrate: true # auto-detect room noise level on startup
   calibrate_duration: 2.0 # seconds of silence to measure during calibration
   calibrate_multiplier: 2.5 # threshold = noise_peak × this (lower = more sensitive)
+  max_auto_silence_threshold: 0.03 # clamp for auto threshold to avoid spike-induced deafness
   silence_timeout: 3.0 # seconds to wait for speech to start
   pause_timeout: 1.5 # seconds of mid-speech silence before stopping
   min_record_duration: 1.0 # minimum recording time once speech starts

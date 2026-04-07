@@ -5,6 +5,7 @@ import sys
 import yaml
 from pathlib import Path
 
+from core.agent import AgentExecutor
 from core.brain import Brain
 from core.capabilities import CapabilityContext
 from core.conversation import Conversation
@@ -28,6 +29,7 @@ def main():
 
 	print("[main] Starting up...")
 	brain = Brain(config["llm"])
+	agent = AgentExecutor(brain=brain, config=config.get("agent", {}))
 	runtime_state = RuntimeState(
 		config=config.get("runtime", {}),
 		memory_config=config.get("memory", {}),
@@ -38,7 +40,7 @@ def main():
 		memory_config=config.get("memory", {}),
 		runtime_state=runtime_state,
 	)
-	capabilities = CapabilityContext(modules=modules)
+	capabilities = CapabilityContext(modules=modules, agent_config=config.get("agent", {}))
 	conversation.register_context_provider(capabilities.build_system_context)
 
 	if modules.get("camera", False):
@@ -58,11 +60,11 @@ def main():
 		from interfaces.voice import VoiceInterface
 		voice = VoiceInterface(config.get("voice", {}))
 		print("[main] Voice interface: ON\n")
-		voice.run(brain, conversation)
+		voice.run(brain, conversation, agent=agent)
 
 	elif modules.get("text_cli", True):
 		from interfaces.text_cli import TextCLI
-		cli = TextCLI(brain, conversation, stream=True)
+		cli = TextCLI(brain, conversation, agent=agent, stream=True)
 		print("[main] Text CLI: ON\n")
 		cli.run()
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 
+from core.agent import AgentExecutor
 from core.brain import Brain
 from core.capabilities import CapabilityContext
 from core.conversation import Conversation
@@ -11,9 +12,16 @@ from core.runtime_state import RuntimeState
 
 
 class TextCLI:
-	def __init__(self, brain: Brain, conversation: Conversation, stream: bool = True):
+	def __init__(
+		self,
+		brain: Brain,
+		conversation: Conversation,
+		agent: AgentExecutor | None = None,
+		stream: bool = True,
+	):
 		self.brain = brain
 		self.conversation = conversation
+		self.agent = agent
 		self.stream = stream
 
 	def run(self):
@@ -45,7 +53,10 @@ class TextCLI:
 
 			print("\nAssistant: ", end="", flush=True)
 
-			if self.stream:
+			if self.agent:
+				response = self.agent.run(messages)
+				print(response)
+			elif self.stream:
 				response = self._stream_response(messages)
 			else:
 				response = self.brain.chat(messages)
@@ -107,6 +118,7 @@ if __name__ == "__main__":
 
 	brain = Brain(config["llm"])
 	modules = config.get("modules", {})
+	agent = AgentExecutor(brain=brain, config=config.get("agent", {}))
 	runtime_state = RuntimeState(
 		config=config.get("runtime", {}),
 		memory_config=config.get("memory", {}),
@@ -117,7 +129,7 @@ if __name__ == "__main__":
 		memory_config=config.get("memory", {}),
 		runtime_state=runtime_state,
 	)
-	capabilities = CapabilityContext(modules=modules)
+	capabilities = CapabilityContext(modules=modules, agent_config=config.get("agent", {}))
 	convo.register_context_provider(capabilities.build_system_context)
-	cli = TextCLI(brain, convo)
+	cli = TextCLI(brain, convo, agent=agent)
 	cli.run()

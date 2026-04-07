@@ -61,6 +61,11 @@ Runtime awareness is stored in `memory/RUNTIME.md`:
 - Injects uptime and inactivity-gap context into each chat turn
 - Helps Jarvis acknowledge first boot or long inactive periods naturally while staying explicit that it is AI
 
+Agent mode is enabled by default:
+- Jarvis now runs a short loop each turn: decide if tools are needed, call tool(s), then produce final answer
+- Built-in tools include `web_search`, `math_eval`, and `get_time`
+- Configure behavior in `config.yaml` under the `agent` section (`enabled`, `max_steps`, tool toggles)
+
 Perception guardrails are injected every turn:
 - Jarvis is explicitly told which capabilities are on/off (camera, voice, text)
 - Jarvis must not claim visual perception unless a live `Camera observation:` context line exists
@@ -138,7 +143,9 @@ voice:
 ├── main.py                # Entry point / orchestrator
 ├── requirements.txt
 ├── core/
+│   ├── agent.py           # Agent loop executor (tool-use + final answer)
 │   ├── brain.py           # LLM interface (Ollama wrapper)
+│   ├── tools.py           # Built-in tools (web search, math, time)
 │   └── conversation.py    # Chat history + context management
 ├── interfaces/
 │   ├── text_cli.py        # Phase 1: terminal REPL

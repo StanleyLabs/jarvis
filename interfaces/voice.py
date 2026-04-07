@@ -9,6 +9,7 @@ from collections import deque
 import numpy as np
 import sounddevice as sd
 
+from core.agent import AgentExecutor
 from core.brain import Brain
 from core.conversation import Conversation
 from interfaces.tts import get_tts_backend
@@ -39,6 +40,7 @@ class MicRecorder:
 		sample_rate: int = 16000,
 		channels: int = 1,
 		silence_threshold: float = 0.005,
+		max_auto_silence_threshold: float = 0.03,
 		silence_timeout: float = 2.0,
 		pause_timeout: float = 1.5,
 		min_duration: float = 1.0,
@@ -48,6 +50,7 @@ class MicRecorder:
 		self.sample_rate = sample_rate
 		self.channels = channels
 		self.silence_threshold = silence_threshold
+		self.max_auto_silence_threshold = max_auto_silence_threshold
 		self.silence_timeout = silence_timeout
 		self.pause_timeout = pause_timeout
 		self.min_duration = min_duration
@@ -69,13 +72,20 @@ class MicRecorder:
 				audio_chunk, _ = stream.read(self.chunk_size)
 				energies.append(np.sqrt(np.mean(audio_chunk ** 2)))
 
-		noise_floor = np.mean(energies)
-		noise_peak = np.max(energies)
+		noise_floor = float(np.mean(energies))
+		noise_peak = float(np.max(energies))
+		# Robust peak avoids a one-off transient (cough/bump) setting threshold too high.
+		robust_peak = float(np.percentile(energies, 95))
 		old_threshold = self.silence_threshold
-		self.silence_threshold = max(noise_peak * multiplier, 0.002)
+		raw_threshold = robust_peak * multiplier
+		self.silence_threshold = min(
+			max(raw_threshold, 0.002),
+			self.max_auto_silence_threshold,
+		)
 
 		print(f"\r\033[K[mic] Calibrated: noise floor={noise_floor:.5f}, "
-			  f"peak={noise_peak:.5f}, threshold={self.silence_threshold:.5f} "
+			  f"peak={noise_peak:.5f}, robust_peak={robust_peak:.5f}, "
+			  f"threshold={self.silence_threshold:.5f} "
 			  f"(was {old_threshold:.5f})")
 
 		return self.silence_threshold
@@ -248,6 +258,7 @@ class VoiceInterface:
 	def __init__(self, config: dict):
 		self.config = config
 		self.silence_timeout = config.get("silence_timeout", 2.0)
+		self.max_tts_chars = int(config.get("max_tts_chars", 420))
 
 		# Audio device override (needed for Jetson / USB audio hardware)
 		input_dev = config.get("audio_input_device")
@@ -298,6 +309,7 @@ class VoiceInterface:
 		# Mic recorder
 		self.recorder = MicRecorder(
 			silence_threshold=config.get("silence_threshold", 0.005),
+			max_auto_silence_threshold=config.get("max_auto_silence_threshold", 0.03),
 			silence_timeout=self.silence_timeout,
 			pause_timeout=config.get("pause_timeout", 1.5),
 			min_duration=config.get("min_record_duration", 1.0),
@@ -360,12 +372,29 @@ class VoiceInterface:
 
 	def speak(self, text: str):
 		try:
-			self.tts.speak(text)
+			safe_text = (text or "").strip()
+			if len(safe_text) > self.max_tts_chars:
+				import re as _re
+				endings = [
+					m.end()
+					for m in _re.finditer(r"[.!?](?:\s|$)", safe_text[: self.max_tts_chars + 1])
+				]
+				if endings:
+					safe_text = safe_text[: endings[-1]].strip()
+				else:
+					safe_text = safe_text[: self.max_tts_chars].rsplit(" ", 1)[0].rstrip(".,;:—-") + "."
+			self.tts.speak(safe_text)
 		except Exception as e:
 			print(f"[voice] TTS error: {e}")
 			print(f"[voice] (text was: {text})")
 
-	def _process_and_respond(self, user_text: str, brain: Brain, conversation: Conversation) -> bool:
+	def _process_and_respond(
+		self,
+		user_text: str,
+		brain: Brain,
+		conversation: Conversation,
+		agent: AgentExecutor | None = None,
+	) -> bool:
 		"""Process utterance and speak response. Returns False on exit phrase."""
 		cleaned = user_text.lower().strip().rstrip(".!?")
 		if cleaned in {"quit", "exit", "goodbye", "stop", "bye"}:
@@ -377,14 +406,14 @@ class VoiceInterface:
 		messages = conversation.get_messages()
 
 		print("🤖 Thinking...", end="", flush=True)
-		response = brain.chat(messages)
+		response = agent.run(messages) if agent else brain.chat(messages)
 		print(f"\r\033[K🤖 Assistant: {response}\n")
 
 		conversation.add_assistant_message(response)
 		self.speak(response)
 		return True
 
-	def run(self, brain: Brain, conversation: Conversation):
+	def run(self, brain: Brain, conversation: Conversation, agent: AgentExecutor | None = None):
 		"""Main voice loop. Supports wake word mode, conversation mode, and always-on mode."""
 		conversation_timeout = self.config.get("conversation_timeout", 15.0)
 
@@ -436,7 +465,7 @@ class VoiceInterface:
 						continue
 					print(f"\r\033[K🎤 You: {user_text}")
 
-				if not self._process_and_respond(user_text, brain, conversation):
+				if not self._process_and_respond(user_text, brain, conversation, agent=agent):
 					break
 
 				if not self.wake_detector:
@@ -467,7 +496,7 @@ class VoiceInterface:
 
 						print(f"\r\033[K🎤 You: {user_text}")
 
-						if not self._process_and_respond(user_text, brain, conversation):
+						if not self._process_and_respond(user_text, brain, conversation, agent=agent):
 							return
 
 						last_interaction = time.time()

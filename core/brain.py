@@ -54,6 +54,28 @@ class Brain:
 		)
 		return response.message.content
 
+	def chat_raw(
+		self,
+		messages: list[dict],
+		temperature: float | None = None,
+		max_tokens: int | None = None,
+	) -> str:
+		"""Send messages without prepending the personality system prompt.
+
+		Used for structured agent tasks (planning, JSON extraction) where
+		the personality prompt would interfere with output format.
+		"""
+		options = {"temperature": temperature if temperature is not None else self.temperature}
+		tok = max_tokens if max_tokens is not None else self.max_tokens
+		if tok > 0:
+			options["num_predict"] = tok
+		response = self.client.chat(
+			model=self.model,
+			messages=messages,
+			options=options,
+		)
+		return response.message.content
+
 	def chat_stream(self, messages: list[dict]):
 		"""Stream a response token by token. Yields string chunks."""
 		full_messages, options = self._prepare(messages)
